@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { adminApi, UserResponse } from '../api/admin';
 import { useAuth } from '../contexts/AuthContext';
 import {
@@ -68,6 +68,8 @@ export function AdminUsersPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['admin', 'users', page],
     queryFn: () => adminApi.getUsers(page, 20),
+    // Same as the drug list: keep this page until the next arrives, so the pagination stays put.
+    placeholderData: keepPreviousData,
   });
 
   const deleteMutation = useMutation({

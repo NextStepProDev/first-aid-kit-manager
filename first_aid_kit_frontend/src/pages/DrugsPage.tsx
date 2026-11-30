@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams as useRouterSearchParams, useLocation } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { drugsApi } from '../api/drugs';
 import {
@@ -116,6 +116,9 @@ export function DrugsPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ['drugs', searchParams],
+    // The previous page stays until the next one arrives. Without it every page change swapped the
+    // table for a spinner: the pagination unmounted under the click and focus dropped to <body>.
+    placeholderData: keepPreviousData,
     queryFn: () => {
       const params = new URLSearchParams();
 
