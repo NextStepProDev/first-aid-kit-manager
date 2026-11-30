@@ -1,5 +1,6 @@
 package com.firstaidkit.infrastructure.email;
 
+import com.firstaidkit.infrastructure.logging.LogMask;
 import com.firstaidkit.domain.exception.EmailSendingException;
 import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +31,7 @@ public class EmailService {
     }
 
     private void doSendEmail(String to, String subject, String body) {
-        log.info("Preparing to send email to: {}, Subject: {}", to, subject);
+        log.info("Preparing to send email to: {}, Subject: {}", LogMask.email(to), subject);
 
         var message = new SimpleMailMessage();
         message.setTo(to);
@@ -45,11 +46,11 @@ public class EmailService {
 
         message.setFrom(from);
         mailSender.send(message);
-        log.info("Email successfully sent to: {}", to);
+        log.info("Email successfully sent to: {}", LogMask.email(to));
     }
 
     void sendEmailFallback(String to, String subject, String body, Exception e) {
-        log.error("Failed to send email to {} after all retries. Subject: {}. Error: {}", to, subject, e.getMessage());
+        log.error("Failed to send email to {} after all retries. Subject: {}. Error: {}", LogMask.email(to), subject, e.getMessage());
         throw new EmailSendingException("Failed to send email to " + to + " after all retries", e);
     }
 }

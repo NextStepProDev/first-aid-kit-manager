@@ -1,5 +1,6 @@
 package com.firstaidkit.service;
 
+import com.firstaidkit.infrastructure.logging.LogMask;
 import com.firstaidkit.infrastructure.database.entity.UserEntity;
 import com.firstaidkit.infrastructure.database.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -31,12 +32,12 @@ public class LoginAttemptService {
             if (user.getFailedLoginAttempts() >= MAX_FAILED_ATTEMPTS) {
                 user.setLockedUntil(OffsetDateTime.now().plusMinutes(LOCKOUT_DURATION_MINUTES));
                 userRepository.save(user);
-                log.warn("Account locked due to {} failed attempts: {}", MAX_FAILED_ATTEMPTS, email);
+                log.warn("Account locked due to {} failed attempts: {}", MAX_FAILED_ATTEMPTS, LogMask.email(email));
                 return new LoginAttemptResult(true, LOCKOUT_DURATION_MINUTES);
             }
 
             userRepository.save(user);
-            log.warn("Failed login attempt {} for user: {}", user.getFailedLoginAttempts(), email);
+            log.warn("Failed login attempt {} for user: {}", user.getFailedLoginAttempts(), LogMask.email(email));
         }
         return new LoginAttemptResult(false, 0);
     }

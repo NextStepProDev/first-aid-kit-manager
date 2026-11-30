@@ -1,5 +1,6 @@
 package com.firstaidkit.service;
 
+import com.firstaidkit.infrastructure.logging.LogMask;
 import com.firstaidkit.controller.dto.drug.DrugCreateRequest;
 import com.firstaidkit.controller.dto.drug.DrugFormDTO;
 import com.firstaidkit.controller.dto.drug.DrugResponse;
@@ -94,19 +95,19 @@ public class DrugService {
     public long deleteAllDrugs(String password) {
         Integer userId = currentUserService.getCurrentUserId();
         String userEmail = currentUserService.getCurrentUserEmail();
-        log.info("User {} attempting to delete all drugs", userEmail);
+        log.info("User {} attempting to delete all drugs", LogMask.email(userEmail));
 
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalStateException("User not found"));
 
         if (!passwordEncoder.matches(password, user.getPassword())) {
-            log.warn("Invalid password provided by user {} for delete all drugs operation", userEmail);
+            log.warn("Invalid password provided by user {} for delete all drugs operation", LogMask.email(userEmail));
             throw new InvalidPasswordException("Invalid password");
         }
 
         long count = drugRepository.countByOwnerUserId(userId);
         drugRepository.deleteAllByOwnerUserId(userId);
-        log.info("User {} successfully deleted all {} drugs", userEmail, count);
+        log.info("User {} successfully deleted all {} drugs", LogMask.email(userEmail), count);
 
         return count;
     }
@@ -169,7 +170,7 @@ public class DrugService {
     }
 
     private int sendAlertsForDrugs(List<DrugEntity> drugs, String recipientEmail) {
-        log.info("Found {} drugs to send alerts for to {}", drugs.size(), recipientEmail);
+        log.info("Found {} drugs to send alerts for to {}", drugs.size(), LogMask.email(recipientEmail));
 
         if (recipientEmail == null || recipientEmail.isBlank()) {
             log.warn("No recipient email provided. Skipping email sending.");
@@ -204,7 +205,7 @@ public class DrugService {
         messageBuilder.append("Your First Aid Kit \uD83C\uDFE5");
 
         emailService.sendEmail(recipientEmail, subject, messageBuilder.toString());
-        log.info("Consolidated alert sent for {} drugs to {}", drugsToAlert.size(), recipientEmail);
+        log.info("Consolidated alert sent for {} drugs to {}", drugsToAlert.size(), LogMask.email(recipientEmail));
 
         OffsetDateTime now = OffsetDateTime.now();
         List<Integer> drugIds = drugsToAlert.stream().map(DrugEntity::getDrugId).toList();

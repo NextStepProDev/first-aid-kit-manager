@@ -1,5 +1,6 @@
 package com.firstaidkit.service;
 
+import com.firstaidkit.infrastructure.logging.LogMask;
 import com.firstaidkit.domain.exception.InvalidTokenException;
 import com.firstaidkit.infrastructure.database.entity.EmailVerificationTokenEntity;
 import com.firstaidkit.infrastructure.database.entity.UserEntity;
@@ -75,12 +76,12 @@ public class EmailVerificationService {
         UserEntity user = userRepository.findByEmail(email);
 
         if (user == null) {
-            log.warn("Resend verification requested for non-existent email: {}", email);
+            log.warn("Resend verification requested for non-existent email: {}", LogMask.email(email));
             return;
         }
 
         if (Boolean.TRUE.equals(user.getActive())) {
-            log.warn("Resend verification requested for already active user: {}", email);
+            log.warn("Resend verification requested for already active user: {}", LogMask.email(email));
             return;
         }
 
@@ -119,7 +120,7 @@ public class EmailVerificationService {
                 verificationUrl
         );
         emailService.sendEmail(user.getEmail(), subject, body);
-        log.info("Verification email sent to: {}", user.getEmail());
+        log.info("Verification email sent to: {}", LogMask.email(user.getEmail()));
     }
 
     private String buildVerificationEmailBody(String name, String verificationUrl) {

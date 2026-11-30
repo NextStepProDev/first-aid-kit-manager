@@ -1,5 +1,6 @@
 package com.firstaidkit.service;
 
+import com.firstaidkit.infrastructure.logging.LogMask;
 import com.firstaidkit.controller.dto.auth.*;
 import com.firstaidkit.domain.exception.AccountLockedException;
 import com.firstaidkit.domain.exception.InvalidPasswordException;
@@ -56,7 +57,7 @@ public class AuthService {
         if (existingUser != null && existingUser.isAccountLocked()) {
             long minutesLeft = java.time.Duration.between(
                     OffsetDateTime.now(), existingUser.getLockedUntil()).toMinutes() + 1;
-            log.warn("Login attempt on locked account: {}", request.getEmail());
+            log.warn("Login attempt on locked account: {}", LogMask.email(request.getEmail()));
             throw new AccountLockedException("Account is locked", minutesLeft);
         }
 
@@ -72,7 +73,7 @@ public class AuthService {
             loginAttemptService.resetFailedAttempts(userDetails.getUserId());
             updateLastLogin(userDetails.getUserId());
 
-            log.info("User logged in successfully: {}", request.getEmail());
+            log.info("User logged in successfully: {}", LogMask.email(request.getEmail()));
 
             return JwtResponse.of(
                     accessToken,
@@ -119,7 +120,7 @@ public class AuthService {
         if (request.getEmail().equalsIgnoreCase(adminEmail)) {
             roleRepository.findByRole("ADMIN").ifPresent(adminRole -> {
                 roles.add(adminRole);
-                log.info("Granted ADMIN role to user with configured admin email: {}", request.getEmail());
+                log.info("Granted ADMIN role to user with configured admin email: {}", LogMask.email(request.getEmail()));
             });
         }
 
@@ -159,7 +160,7 @@ public class AuthService {
         String newAccessToken = jwtTokenProvider.generateAccessTokenFromUserDetails(userDetails);
         String newRefreshToken = jwtTokenProvider.generateRefreshTokenFromUserDetails(userDetails);
 
-        log.info("Token refreshed with rotation for user: {}", username);
+        log.info("Token refreshed with rotation for user: {}", LogMask.email(username));
 
         return JwtResponse.of(
                 newAccessToken,
@@ -180,17 +181,17 @@ public class AuthService {
                 .orElseThrow(() -> new IllegalStateException("User not found"));
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            log.warn("Invalid password provided for account deletion: {}", userEmail);
+            log.warn("Invalid password provided for account deletion: {}", LogMask.email(userEmail));
             throw new InvalidPasswordException("Invalid password");
         }
 
-        log.info("Deleting account for user: {}", userEmail);
+        log.info("Deleting account for user: {}", LogMask.email(userEmail));
 
         drugRepository.deleteAllByOwnerUserId(userId);
-        log.info("Deleted all drugs for user: {}", userEmail);
+        log.info("Deleted all drugs for user: {}", LogMask.email(userEmail));
 
         userRepository.delete(user);
-        log.info("Deleted user account: {}", userEmail);
+        log.info("Deleted user account: {}", LogMask.email(userEmail));
 
         SecurityContextHolder.clearContext();
     }
@@ -236,7 +237,7 @@ public class AuthService {
         user.setName(request.name());
 
         UserEntity savedUser = userRepository.save(user);
-        log.info("Profile updated for user: {}", savedUser.getEmail());
+        log.info("Profile updated for user: {}", LogMask.email(savedUser.getEmail()));
 
         Set<String> roles = savedUser.getRole().stream()
                 .map(RoleEntity::getRole)
@@ -264,7 +265,7 @@ public class AuthService {
 
         user.setAlertsEnabled(enabled);
         UserEntity savedUser = userRepository.save(user);
-        log.info("Alerts enabled set to {} for user: {}", enabled, savedUser.getEmail());
+        log.info("Alerts enabled set to {} for user: {}", enabled, LogMask.email(savedUser.getEmail()));
 
         Set<String> roles = savedUser.getRole().stream()
                 .map(RoleEntity::getRole)
@@ -292,7 +293,7 @@ public class AuthService {
 
         user.setLanguage(language);
         UserEntity savedUser = userRepository.save(user);
-        log.info("Language set to {} for user: {}", language, savedUser.getEmail());
+        log.info("Language set to {} for user: {}", language, LogMask.email(savedUser.getEmail()));
 
         Set<String> roles = savedUser.getRole().stream()
                 .map(RoleEntity::getRole)
