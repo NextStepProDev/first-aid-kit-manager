@@ -68,8 +68,10 @@ public class DrugControllerValidationSliceTest {
     }
 
     static Stream<Arguments> expirationDateCrossFieldProvider() {
-        int currentYear = OffsetDateTime.now().getYear();
-        int currentMonth = OffsetDateTime.now().getMonthValue();
+        // Poland's month, as the validator reads it: the runner's UTC month differs for an hour or two on the 1st.
+        OffsetDateTime polishNow = OffsetDateTime.now(java.time.ZoneId.of("Europe/Warsaw"));
+        int currentYear = polishNow.getYear();
+        int currentMonth = polishNow.getMonthValue();
         return Stream.of(
                 // Future year: any month is valid
                 Arguments.of(true, currentYear + 1, 1),

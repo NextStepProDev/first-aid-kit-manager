@@ -1,5 +1,6 @@
 package com.firstaidkit.service;
 
+import com.firstaidkit.infrastructure.logging.LogMask;
 import com.firstaidkit.controller.dto.auth.ChangePasswordRequest;
 import com.firstaidkit.controller.dto.auth.ForgotPasswordRequest;
 import com.firstaidkit.controller.dto.auth.ResetPasswordRequest;
@@ -45,13 +46,13 @@ public class PasswordResetService {
     @Transactional
     public void initiatePasswordReset(ForgotPasswordRequest request, String baseUrl) {
         String email = request.getEmail();
-        log.info("Password reset requested for email: {}", email);
+        log.info("Password reset requested for email: {}", LogMask.email(email));
 
         UserEntity user = userRepository.findByEmail(email);
 
         if (user == null) {
             // Don't reveal whether email exists - protection against enumeration
-            log.warn("Password reset requested for non-existent email: {}", email);
+            log.warn("Password reset requested for non-existent email: {}", LogMask.email(email));
             return;
         }
 
@@ -179,9 +180,9 @@ public class PasswordResetService {
                     resetLink
             );
             emailService.sendEmail(user.getEmail(), subject, body);
-            log.info("Password reset email sent to: {}", user.getEmail());
+            log.info("Password reset email sent to: {}", LogMask.email(user.getEmail()));
         } catch (Exception e) {
-            log.error("Failed to send password reset email to {}: {}", user.getEmail(), e.getMessage());
+            log.error("Failed to send password reset email to {}: {}", LogMask.email(user.getEmail()), e.getMessage());
         }
     }
 
@@ -193,7 +194,7 @@ public class PasswordResetService {
             );
             emailService.sendEmail(user.getEmail(), subject, body);
         } catch (Exception e) {
-            log.warn("Failed to send password change confirmation email to {}: {}", user.getEmail(), e.getMessage());
+            log.warn("Failed to send password change confirmation email to {}: {}", LogMask.email(user.getEmail()), e.getMessage());
         }
     }
 

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../../utils/cn';
 import { X } from 'lucide-react';
@@ -17,27 +17,44 @@ const sizeStyles = {
   lg: 'max-w-lg',
 };
 
+/**
+ * Open modals, innermost last. Every modal listens for Escape on `document`, so without it one
+ * Escape closed a dialog AND the modal underneath it; and the inner one closing gave the page its
+ * scroll back while the outer one still covered it. The same stack as Fire Academy's Modal.
+ */
+const modalStack: symbol[] = [];
+
 export function Modal({ isOpen, onClose, title, children, size = 'md' }: ModalProps) {
+  const [modalId] = useState(() => Symbol('modal'));
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
-  }, [isOpen]);
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
+    if (!isOpen) return;
+
+    modalStack.push(modalId);
+    document.body.style.overflow = 'hidden';
+
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      // Escape belongs to the dialog on top.
+      if (modalStack[modalStack.length - 1] !== modalId) return;
+      onCloseRef.current();
     };
-    if (isOpen) {
-      document.addEventListener('keydown', handleEscape);
-    }
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [isOpen, onClose]);
+    document.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.removeEventListener('keydown', handleEscape);
+      const index = modalStack.indexOf(modalId);
+      if (index !== -1) modalStack.splice(index, 1);
+      // The page scrolls again only once the last modal is gone.
+      if (modalStack.length === 0) {
+        document.body.style.overflow = 'unset';
+      }
+    };
+  }, [isOpen, modalId]);
 
   if (!isOpen) return null;
 

@@ -1,5 +1,6 @@
 package com.firstaidkit.infrastructure.security;
 
+import com.firstaidkit.infrastructure.logging.LogMask;
 import com.firstaidkit.infrastructure.database.entity.RoleEntity;
 import com.firstaidkit.infrastructure.database.entity.UserEntity;
 import com.firstaidkit.infrastructure.database.repository.RoleRepository;
@@ -46,7 +47,7 @@ public class AdminSecurityValidator implements ApplicationRunner {
         if (adminUser != null && adminUser.getRole() != null && !adminUser.getRole().contains(adminRole)) {
             adminUser.getRole().add(adminRole);
             userRepository.save(adminUser);
-            log.info("Granted ADMIN role to configured admin user: {}", adminEmail);
+            log.info("Granted ADMIN role to configured admin user: {}", LogMask.email(adminEmail));
         }
     }
 
@@ -57,7 +58,7 @@ public class AdminSecurityValidator implements ApplicationRunner {
             if (user.getRole() != null) {
                 user.getRole().remove(adminRole);
                 userRepository.save(user);
-                log.warn("Removed ADMIN role from unauthorized user: {}", user.getEmail());
+                log.warn("Removed ADMIN role from unauthorized user: {}", LogMask.email(user.getEmail()));
             }
         }
 

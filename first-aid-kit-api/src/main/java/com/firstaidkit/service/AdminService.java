@@ -1,5 +1,6 @@
 package com.firstaidkit.service;
 
+import com.firstaidkit.infrastructure.logging.LogMask;
 import com.firstaidkit.controller.dto.admin.BroadcastEmailRequest;
 import com.firstaidkit.controller.dto.admin.UserResponse;
 import com.firstaidkit.domain.exception.InvalidPasswordException;
@@ -70,7 +71,7 @@ public class AdminService {
                 .orElseThrow(() -> new IllegalStateException("Admin user not found"));
 
         if (!passwordEncoder.matches(adminPassword, admin.getPassword())) {
-            log.warn("Invalid password provided by admin {} for user deletion", adminEmail);
+            log.warn("Invalid password provided by admin {} for user deletion", LogMask.email(adminEmail));
             throw new InvalidPasswordException("Invalid password");
         }
 
@@ -90,10 +91,10 @@ public class AdminService {
         String deletedUserEmail = userToDelete.getEmail();
 
         drugRepository.deleteAllByOwnerUserId(userId);
-        log.info("Admin {} deleted all drugs for user: {}", adminEmail, deletedUserEmail);
+        log.info("Admin {} deleted all drugs for user: {}", LogMask.email(adminEmail), LogMask.email(deletedUserEmail));
 
         userRepository.delete(userToDelete);
-        log.info("Admin {} deleted user account: {}", adminEmail, deletedUserEmail);
+        log.info("Admin {} deleted user account: {}", LogMask.email(adminEmail), LogMask.email(deletedUserEmail));
     }
 
     public int broadcastEmail(BroadcastEmailRequest request) {
@@ -108,7 +109,7 @@ public class AdminService {
             }
         }
 
-        log.info("Admin {} sent broadcast email '{}' to {} users", adminEmail, request.subject(), sentCount);
+        log.info("Admin {} sent broadcast email '{}' to {} users", LogMask.email(adminEmail), request.subject(), sentCount);
         return sentCount;
     }
 
@@ -128,7 +129,7 @@ public class AdminService {
             csv.append(user.getCreatedAt() != null ? user.getCreatedAt().toString() : "").append("\n");
         }
 
-        log.info("Admin {} exported {} user emails to CSV", adminEmail, users.size());
+        log.info("Admin {} exported {} user emails to CSV", LogMask.email(adminEmail), users.size());
         return csv.toString();
     }
 
@@ -138,7 +139,7 @@ public class AdminService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
 
         emailService.sendEmail(user.getEmail(), request.subject(), request.message());
-        log.info("Admin sent email to user {} ({}): '{}'", userId, user.getEmail(), request.subject());
+        log.info("Admin sent email to user {} ({}): '{}'", userId, LogMask.email(user.getEmail()), request.subject());
     }
 
     private String escapeCsv(String value) {

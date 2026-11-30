@@ -1,5 +1,6 @@
 package com.firstaidkit.infrastructure.security;
 
+import com.firstaidkit.infrastructure.logging.LogMask;
 import com.firstaidkit.infrastructure.database.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -75,7 +76,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-                log.debug("Authenticated user: {} with userId: {}", username, userId);
+                log.debug("Authenticated user: {} with userId: {}", LogMask.email(username), userId);
             }
         } catch (io.jsonwebtoken.JwtException e) {
             log.warn("Invalid JWT token: {}", e.getMessage());
