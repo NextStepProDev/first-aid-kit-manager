@@ -55,9 +55,24 @@ export function LoginPage() {
         return;
       }
 
-      if (status === 403) {
+      // The application's 403 here is an unconfirmed account and always carries a message (the
+      // DisabledException handler). A bare 403 came from in front of the app — a proxy, a firewall —
+      // and offering to resend the verification e-mail for it sent people chasing the wrong thing.
+      if (status === 403 && axiosError.response?.data?.message) {
         setInactiveEmail(data.email);
         toast.error(t('auth:errors.accountInactive'));
+        return;
+      }
+
+      if (status === 403) {
+        toast.error(t('auth:errors.connectionRejected'));
+        return;
+      }
+
+      // No response at all: the server was never reached, or the browser refused to hand over its
+      // answer (CORS — e.g. a phone on the dev server). "Wrong email or password" was a lie there.
+      if (!axiosError.response) {
+        toast.error(t('auth:errors.networkError'));
         return;
       }
 
