@@ -90,12 +90,22 @@ public class AuthController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/logout")
+    @Operation(summary = "Log out", description = "Ends this device's session on the server; the refresh token stops working at once")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Logged out (also for an unknown token)")
+    })
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        authService.logout(request.getRefreshToken());
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/account")
     @Operation(summary = "Delete user account", description = "Permanently deletes the authenticated user's account and all associated data")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Account deleted successfully"),
-            @ApiResponse(responseCode = "401", description = "Invalid password")
+            @ApiResponse(responseCode = "403", description = "Invalid password")
     })
     public ResponseEntity<Void> deleteAccount(@Valid @RequestBody DeleteAccountRequest request) {
         authService.deleteAccount(request);
@@ -130,14 +140,16 @@ public class AuthController {
     @Operation(summary = "Change password", description = "Changes the password for the authenticated user")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Password changed successfully",
-                    content = @Content(schema = @Schema(implementation = MessageResponse.class))),
+            @ApiResponse(responseCode = "200", description = "Password changed; every other session ended, a new token pair for this device",
+                    content = @Content(schema = @Schema(implementation = JwtResponse.class))),
             @ApiResponse(responseCode = "400", description = "Passwords don't match or new password same as old"),
-            @ApiResponse(responseCode = "401", description = "Current password is incorrect")
+            @ApiResponse(responseCode = "403", description = "Current password is incorrect")
     })
-    public ResponseEntity<MessageResponse> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
-        passwordResetService.changePassword(request);
-        return ResponseEntity.ok(MessageResponse.of("Password has been changed successfully"));
+    public ResponseEntity<JwtResponse> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        // Every session of the user is revoked, this device's too; it gets a fresh pair instead of
+        // being logged out a quarter of an hour later.
+        var user = passwordResetService.changePassword(request);
+        return ResponseEntity.ok(authService.issueTokens(user));
     }
 
     @GetMapping("/me")

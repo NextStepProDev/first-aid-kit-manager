@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Component
@@ -21,14 +22,21 @@ public class JwtTokenProvider {
     private final SecretKey secretKey;
     private final long accessTokenExpirationMs;
     private final long refreshTokenExpirationMs;
+    private final String issuer;
 
     public JwtTokenProvider(
             @Value("${app.jwt.secret}") String secret,
-            @Value("${app.jwt.access-token-expiration-ms:3600000}") long accessTokenExpirationMs,
-            @Value("${app.jwt.refresh-token-expiration-ms:86400000}") long refreshTokenExpirationMs) {
+            @Value("${app.jwt.access-token-expiration-ms:900000}") long accessTokenExpirationMs,
+            @Value("${app.jwt.refresh-token-expiration-ms:86400000}") long refreshTokenExpirationMs,
+            @Value("${app.jwt.issuer:firstaidkit.pl}") String issuer) {
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.accessTokenExpirationMs = accessTokenExpirationMs;
         this.refreshTokenExpirationMs = refreshTokenExpirationMs;
+        this.issuer = issuer;
+    }
+
+    public long getRefreshTokenExpirationMs() {
+        return refreshTokenExpirationMs;
     }
 
     public String generateAccessToken(Authentication authentication) {
@@ -58,6 +66,11 @@ public class JwtTokenProvider {
                 .collect(Collectors.joining(","));
 
         return Jwts.builder()
+                // A random id makes every token unique: two issued to one person in the same second
+                // (iat has whole-second resolution) were byte-identical, and the refresh token table
+                // keys on the token's hash.
+                .id(UUID.randomUUID().toString())
+                .issuer(issuer)
                 .subject(userDetails.getUsername())
                 .claim("userId", userDetails.getUserId())
                 .claim("email", userDetails.getEmail())
@@ -108,6 +121,10 @@ public class JwtTokenProvider {
             log.error("JWT token is unsupported: {}", e.getMessage());
         } catch (IllegalArgumentException e) {
             log.error("JWT claims string is empty: {}", e.getMessage());
+        } catch (JwtException e) {
+            // Anything else the parser refuses — a missing or foreign issuer (IncorrectClaimException,
+            // MissingClaimException) among them. Uncaught, it would turn a refused token into a 500.
+            log.warn("JWT token refused: {}", e.getMessage());
         }
         return false;
     }
@@ -124,6 +141,8 @@ public class JwtTokenProvider {
     private Claims parseToken(String token) {
         return Jwts.parser()
                 .verifyWith(secretKey)
+                // A token signed with this secret but minted for another purpose or service is refused.
+                .requireIssuer(issuer)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();

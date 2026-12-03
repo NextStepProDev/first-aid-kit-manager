@@ -12,7 +12,10 @@ import com.firstaidkit.infrastructure.database.repository.PasswordResetTokenRepo
 import com.firstaidkit.infrastructure.database.repository.UserRepository;
 import com.firstaidkit.infrastructure.email.EmailService;
 import com.firstaidkit.infrastructure.security.CurrentUserService;
+import com.firstaidkit.infrastructure.security.TokenHashing;
+import com.firstaidkit.service.CurrentPasswordGuard;
 import com.firstaidkit.service.PasswordResetService;
+import com.firstaidkit.service.RefreshTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -51,6 +54,10 @@ class PasswordResetServiceTest {
     private EmailService emailService;
     @Mock
     private CurrentUserService currentUserService;
+    @Mock
+    private RefreshTokenService refreshTokenService;
+    @Mock
+    private CurrentPasswordGuard currentPasswordGuard;
 
     @InjectMocks
     private PasswordResetService passwordResetService;
@@ -132,7 +139,7 @@ class PasswordResetServiceTest {
                     .expiresAt(OffsetDateTime.now().plusMinutes(30))
                     .createdAt(OffsetDateTime.now()).build();
 
-            when(tokenRepository.findValidToken(eq("valid-token"), any(OffsetDateTime.class)))
+            when(tokenRepository.findValidToken(eq(TokenHashing.sha256Hex("valid-token")), any(OffsetDateTime.class)))
                     .thenReturn(Optional.of(tokenEntity));
             when(passwordEncoder.matches("newPassword", ENCODED_PASSWORD)).thenReturn(false);
             when(passwordEncoder.encode("newPassword")).thenReturn("encodedNewPassword");
@@ -163,7 +170,7 @@ class PasswordResetServiceTest {
 
         @Test
         void shouldThrowWhenTokenInvalidOrExpired() {
-            when(tokenRepository.findValidToken(eq("expired"), any(OffsetDateTime.class)))
+            when(tokenRepository.findValidToken(eq(TokenHashing.sha256Hex("expired")), any(OffsetDateTime.class)))
                     .thenReturn(Optional.empty());
 
             ResetPasswordRequest request = ResetPasswordRequest.builder()
@@ -182,7 +189,7 @@ class PasswordResetServiceTest {
                     .expiresAt(OffsetDateTime.now().plusMinutes(30))
                     .createdAt(OffsetDateTime.now()).build();
 
-            when(tokenRepository.findValidToken(eq("valid-token"), any(OffsetDateTime.class)))
+            when(tokenRepository.findValidToken(eq(TokenHashing.sha256Hex("valid-token")), any(OffsetDateTime.class)))
                     .thenReturn(Optional.of(tokenEntity));
             when(passwordEncoder.matches("samePassword", ENCODED_PASSWORD)).thenReturn(true);
 
@@ -209,7 +216,6 @@ class PasswordResetServiceTest {
         void shouldChangePasswordSuccessfully() {
             UserEntity user = buildUserEntity();
             when(userRepository.findById(TEST_USER_ID)).thenReturn(Optional.of(user));
-            when(passwordEncoder.matches("currentPass", ENCODED_PASSWORD)).thenReturn(true);
             when(passwordEncoder.matches("newPass123", ENCODED_PASSWORD)).thenReturn(false);
             when(passwordEncoder.encode("newPass123")).thenReturn("encodedNewPass");
 
@@ -227,7 +233,7 @@ class PasswordResetServiceTest {
         void shouldThrowWhenCurrentPasswordIncorrect() {
             UserEntity user = buildUserEntity();
             when(userRepository.findById(TEST_USER_ID)).thenReturn(Optional.of(user));
-            when(passwordEncoder.matches("wrongCurrent", ENCODED_PASSWORD)).thenReturn(false);
+            doThrow(new InvalidPasswordException("Current password is incorrect")).when(currentPasswordGuard).check(user, "wrongCurrent");
 
             ChangePasswordRequest request = ChangePasswordRequest.builder()
                     .currentPassword("wrongCurrent").newPassword("newPass").confirmPassword("newPass").build();
@@ -271,7 +277,7 @@ class PasswordResetServiceTest {
         void shouldReturnTrueForValidToken() {
             PasswordResetTokenEntity tokenEntity = PasswordResetTokenEntity.builder()
                     .tokenId(1).token("valid").build();
-            when(tokenRepository.findValidToken(eq("valid"), any(OffsetDateTime.class)))
+            when(tokenRepository.findValidToken(eq(TokenHashing.sha256Hex("valid")), any(OffsetDateTime.class)))
                     .thenReturn(Optional.of(tokenEntity));
 
             assertThat(passwordResetService.isTokenValid("valid")).isTrue();
@@ -279,7 +285,7 @@ class PasswordResetServiceTest {
 
         @Test
         void shouldReturnFalseForInvalidToken() {
-            when(tokenRepository.findValidToken(eq("invalid"), any(OffsetDateTime.class)))
+            when(tokenRepository.findValidToken(eq(TokenHashing.sha256Hex("invalid")), any(OffsetDateTime.class)))
                     .thenReturn(Optional.empty());
 
             assertThat(passwordResetService.isTokenValid("invalid")).isFalse();

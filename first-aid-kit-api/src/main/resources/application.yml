@@ -68,7 +68,7 @@ spring:
 app:
   jwt:
     secret: ${JWT_SECRET}
-    access-token-expiration-ms: 3600000    # 1 hour
+    access-token-expiration-ms: 900000     # 15 minutes: refresh tokens are revocable server-side now
     refresh-token-expiration-ms: 86400000  # 24 hours
   admin:
     email: ${ADMIN_EMAIL:firstaidkit.manager@gmail.com}

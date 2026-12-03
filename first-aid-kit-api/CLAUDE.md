@@ -77,13 +77,13 @@ com.firstaidkit/
 
 **Multi-Tenancy**: Each user's data is isolated via `user_id` foreign key. `CurrentUserService` extracts the authenticated user from security context. All repository queries filter by user ID. `UserAwareCacheKeyGenerator` ensures cache keys include user ID.
 
-**JWT Authentication**: Access token (1h) + refresh token (24h) with rotation. `JwtTokenProvider` handles token generation/validation. `JwtAuthenticationFilter` validates tokens on each request. Stateless sessions.
+**JWT Authentication**: Access token (15 min) + refresh token (24h), stored only as a SHA-256 hash in `refresh_token` (V14_0), rotated on use with a 30 s grace window for racing tabs; a rotated token replayed later revokes every session of that user (`REFRESH-TOKEN-REUSE`). Logout, password change and password reset revoke refresh tokens server-side. Every token carries a random `jti` and the issuer is verified. Rate limiting keys on `CF-Connecting-IP` (never `X-Forwarded-For`, which the client writes) and matches the path as Spring routes it. `JwtTokenProvider` handles token generation/validation. `JwtAuthenticationFilter` validates tokens on each request. Stateless sessions.
 
 **Email Verification**: New users must verify email before login. Token-based verification via `EmailVerificationTokenEntity`. Resend verification endpoint available.
 
 **Caching**: Caffeine-backed Spring Cache with caches: `drugById`, `drugsSearch`, `drugStatistics`. All mutating operations use `@CacheEvict`. Cache keys are user-aware for tenant isolation.
 
-**Database Migrations**: Flyway migrations in `src/main/resources/db/migration/`. Schema versioned V1.0 through V11.0.
+**Database Migrations**: Flyway migrations in `src/main/resources/db/migration/`. Schema versioned V1.0 through V14.0.
 
 **Async Processing**: `@EnableAsync` with dedicated `emailTaskExecutor` thread pool. Email sending is async with Resilience4j retry (3 attempts, exponential backoff).
 

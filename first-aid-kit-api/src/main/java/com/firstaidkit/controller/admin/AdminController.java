@@ -69,8 +69,7 @@ public class AdminController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "User deleted successfully"),
             @ApiResponse(responseCode = "400", description = "Invalid request or trying to delete own account"),
-            @ApiResponse(responseCode = "401", description = "Invalid admin password"),
-            @ApiResponse(responseCode = "403", description = "Access denied - admin role required"),
+            @ApiResponse(responseCode = "403", description = "Invalid admin password, or admin role required"),
             @ApiResponse(responseCode = "404", description = "User not found")
     })
     public void deleteUser(

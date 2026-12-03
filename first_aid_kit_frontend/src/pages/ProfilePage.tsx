@@ -160,6 +160,8 @@ export function ProfilePage() {
       const serverMsg = axiosError.response?.data?.message;
       const errorMap: Record<string, string> = {
         'Invalid password': t('profile:messages.invalidPassword'),
+        // The server's current-password check is shared with password change, so this is its wording.
+        'Current password is incorrect': t('profile:messages.invalidPassword'),
       };
       toast.error((serverMsg && errorMap[serverMsg]) || t('profile:messages.accountDeleteFailed'));
     } finally {

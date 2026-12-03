@@ -14,7 +14,9 @@ import com.firstaidkit.infrastructure.security.CustomUserDetails;
 import com.firstaidkit.infrastructure.security.JwtTokenProvider;
 import com.firstaidkit.service.AuthService;
 import com.firstaidkit.service.EmailVerificationService;
+import com.firstaidkit.service.CurrentPasswordGuard;
 import com.firstaidkit.service.LoginAttemptService;
+import com.firstaidkit.service.RefreshTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -72,6 +74,10 @@ class AuthServiceTest {
     private EmailVerificationService emailVerificationService;
     @Mock
     private LoginAttemptService loginAttemptService;
+    @Mock
+    private RefreshTokenService refreshTokenService;
+    @Mock
+    private CurrentPasswordGuard currentPasswordGuard;
 
     @InjectMocks
     private AuthService authService;
@@ -319,7 +325,7 @@ class AuthServiceTest {
 
             when(jwtTokenProvider.validateToken("valid-refresh")).thenReturn(true);
             when(jwtTokenProvider.isRefreshToken("valid-refresh")).thenReturn(true);
-            when(jwtTokenProvider.getUsernameFromToken("valid-refresh")).thenReturn(TEST_EMAIL);
+            when(refreshTokenService.consume("valid-refresh")).thenReturn(buildUserEntity());
             when(userDetailService.loadUserByUsername(TEST_EMAIL)).thenReturn(userDetails);
             when(jwtTokenProvider.generateAccessTokenFromUserDetails(userDetails)).thenReturn("new-access");
             when(jwtTokenProvider.generateRefreshTokenFromUserDetails(userDetails)).thenReturn("new-refresh");
@@ -329,6 +335,29 @@ class AuthServiceTest {
             assertThat(response.getAccessToken()).isEqualTo("new-access");
             assertThat(response.getRefreshToken()).isEqualTo("new-refresh");
             assertThat(response.getUserId()).isEqualTo(TEST_USER_ID);
+            // The new refresh token is recorded, or the next refresh would be refused.
+            verify(refreshTokenService).store(TEST_USER_ID, "new-refresh");
+        }
+
+        @Test
+        void shouldRefuseToRefreshTheSessionOfALockedAccount() {
+            RefreshTokenRequest request = RefreshTokenRequest.builder().refreshToken("valid-refresh").build();
+            UserEntity locked = buildUserEntity();
+            locked.setLockedUntil(OffsetDateTime.now().plusMinutes(10));
+            when(jwtTokenProvider.validateToken("valid-refresh")).thenReturn(true);
+            when(jwtTokenProvider.isRefreshToken("valid-refresh")).thenReturn(true);
+            when(refreshTokenService.consume("valid-refresh")).thenReturn(locked);
+
+            assertThatThrownBy(() -> authService.refreshToken(request))
+                    .isInstanceOf(BadCredentialsException.class);
+            verify(jwtTokenProvider, never()).generateRefreshTokenFromUserDetails(any());
+        }
+
+        @Test
+        void shouldEndTheSessionOnTheServerOnLogout() {
+            authService.logout("this-device");
+
+            verify(refreshTokenService).revoke("this-device");
         }
 
         @Test
@@ -368,7 +397,6 @@ class AuthServiceTest {
         void shouldDeleteAccountAndCascadeDrugs() {
             UserEntity user = buildUserEntity();
             when(userRepository.findById(TEST_USER_ID)).thenReturn(Optional.of(user));
-            when(passwordEncoder.matches(TEST_PASSWORD, ENCODED_PASSWORD)).thenReturn(true);
 
             DeleteAccountRequest request = DeleteAccountRequest.builder().password(TEST_PASSWORD).build();
             authService.deleteAccount(request);
@@ -381,13 +409,13 @@ class AuthServiceTest {
         void shouldThrowWhenInvalidPassword() {
             UserEntity user = buildUserEntity();
             when(userRepository.findById(TEST_USER_ID)).thenReturn(Optional.of(user));
-            when(passwordEncoder.matches("wrong", ENCODED_PASSWORD)).thenReturn(false);
+            doThrow(new InvalidPasswordException("Current password is incorrect")).when(currentPasswordGuard).check(user, "wrong");
 
             DeleteAccountRequest request = DeleteAccountRequest.builder().password("wrong").build();
 
             assertThatThrownBy(() -> authService.deleteAccount(request))
                     .isInstanceOf(InvalidPasswordException.class)
-                    .hasMessageContaining("Invalid password");
+                    .hasMessageContaining("incorrect");
 
             verify(userRepository, never()).delete(any());
         }
@@ -396,7 +424,6 @@ class AuthServiceTest {
         void shouldClearSecurityContext() {
             UserEntity user = buildUserEntity();
             when(userRepository.findById(TEST_USER_ID)).thenReturn(Optional.of(user));
-            when(passwordEncoder.matches(TEST_PASSWORD, ENCODED_PASSWORD)).thenReturn(true);
 
             DeleteAccountRequest request = DeleteAccountRequest.builder().password(TEST_PASSWORD).build();
             authService.deleteAccount(request);

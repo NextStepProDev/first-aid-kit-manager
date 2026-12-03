@@ -4,7 +4,7 @@ import com.firstaidkit.infrastructure.logging.LogMask;
 import com.firstaidkit.controller.dto.auth.ChangePasswordRequest;
 import com.firstaidkit.controller.dto.auth.ForgotPasswordRequest;
 import com.firstaidkit.controller.dto.auth.ResetPasswordRequest;
-import com.firstaidkit.domain.exception.InvalidPasswordException;
+import com.firstaidkit.infrastructure.security.TokenHashing;
 import com.firstaidkit.domain.exception.InvalidTokenException;
 import com.firstaidkit.domain.exception.PasswordMismatchException;
 import com.firstaidkit.infrastructure.database.entity.PasswordResetTokenEntity;
@@ -39,6 +39,8 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
     private final CurrentUserService currentUserService;
+    private final RefreshTokenService refreshTokenService;
+    private final CurrentPasswordGuard currentPasswordGuard;
 
     @Value("${app.frontend.url:}")
     private String frontendUrl;
@@ -62,9 +64,10 @@ public class PasswordResetService {
         // Generate secure token
         String token = generateSecureToken();
 
-        // Create and save token entity
+        // Only the hash is stored: the raw token goes out in the e-mail and nowhere else, so reading
+        // the table does not hand out working reset links.
         PasswordResetTokenEntity tokenEntity = PasswordResetTokenEntity.builder()
-                .token(token)
+                .token(TokenHashing.sha256Hex(token))
                 .user(user)
                 .expiresAt(OffsetDateTime.now().plusMinutes(TOKEN_EXPIRATION_MINUTES))
                 .createdAt(OffsetDateTime.now())
@@ -86,7 +89,7 @@ public class PasswordResetService {
 
         // Find and validate token
         PasswordResetTokenEntity tokenEntity = tokenRepository.findValidToken(
-                request.getToken(),
+                TokenHashing.sha256Hex(request.getToken()),
                 OffsetDateTime.now()
         ).orElseThrow(() -> new InvalidTokenException("Invalid or expired password reset token"));
 
@@ -105,6 +108,9 @@ public class PasswordResetService {
         tokenEntity.setUsedAt(OffsetDateTime.now());
         tokenRepository.save(tokenEntity);
 
+        // A reset is how someone takes back an account another person got into: every session ends.
+        refreshTokenService.revokeAll(user.getUserId());
+
         log.info("Password reset successful for user: {}", user.getUserName());
 
         // Send confirmation email
@@ -112,7 +118,7 @@ public class PasswordResetService {
     }
 
     @Transactional
-    public void changePassword(ChangePasswordRequest request) {
+    public UserEntity changePassword(ChangePasswordRequest request) {
         // Validate passwords match
         if (!request.getNewPassword().equals(request.getConfirmPassword())) {
             throw new PasswordMismatchException("Passwords do not match");
@@ -122,10 +128,8 @@ public class PasswordResetService {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalStateException("User not found"));
 
-        // Verify current password
-        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
-            throw new InvalidPasswordException("Current password is incorrect");
-        }
+        // Verify current password, counted against the login lockout
+        currentPasswordGuard.check(user, request.getCurrentPassword());
 
         // Ensure new password is different from old
         if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
@@ -136,14 +140,19 @@ public class PasswordResetService {
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
 
+        // Changing the password is how a user secures a compromised account, so it must also cut the
+        // sessions an attacker holds. The caller hands this device a fresh pair afterwards.
+        refreshTokenService.revokeAll(user.getUserId());
+
         log.info("Password changed successfully for user: {}", user.getUserName());
 
         // Send confirmation email
         sendPasswordChangedConfirmationEmail(user);
+        return user;
     }
 
     public boolean isTokenValid(String token) {
-        return tokenRepository.findValidToken(token, OffsetDateTime.now()).isPresent();
+        return tokenRepository.findValidToken(TokenHashing.sha256Hex(token), OffsetDateTime.now()).isPresent();
     }
 
     @Scheduled(cron = "0 0 * * * *") // Every hour

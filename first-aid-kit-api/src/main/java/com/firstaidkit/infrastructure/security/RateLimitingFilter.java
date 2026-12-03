@@ -1,5 +1,7 @@
 package com.firstaidkit.infrastructure.security;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import jakarta.servlet.FilterChain;
@@ -13,19 +15,48 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
 
 @Component
 @Slf4j
 public class RateLimitingFilter extends OncePerRequestFilter {
 
-    private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+    /**
+     * Endpoints that take a password, send mail to an address or mint a session. Everything else is
+     * behind authentication and needs no per-IP brake of its own.
+     */
+    static final Set<String> RATE_LIMITED_PATHS = Set.of(
+            "/api/auth/login",
+            "/api/auth/register",
+            "/api/auth/refresh",
+            "/api/auth/logout",
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password",
+            "/api/auth/resend-verification",
+            "/api/auth/change-password"
+    );
+
+    /**
+     * The path as Spring routes it — decoded, without ;parameters. Matching the raw request URI let
+     * {@code /api/auth/%6Cogin} reach the login endpoint while counting nothing.
+     */
+    private static final UrlPathHelper PATH_HELPER = new UrlPathHelper();
+
+    /**
+     * Bounded and expiring. The old map grew forever: one entry per (IP, path) ever seen, and with a
+     * client-chosen key that was a memory leak anyone could drive.
+     */
+    private final Cache<String, Bucket> buckets = Caffeine.newBuilder()
+            .maximumSize(100_000)
+            .expireAfterAccess(Duration.ofMinutes(10))
+            .build();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Value("${app.rate-limit.requests-per-minute:20}")
@@ -47,32 +78,24 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             return;
         }
 
-        String path = request.getRequestURI();
+        String path = PATH_HELPER.getPathWithinApplication(request);
 
-        // Only rate limit auth endpoints
-        if (!isRateLimitedPath(path)) {
+        if (!RATE_LIMITED_PATHS.contains(path)) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String clientIp = getClientIP(request);
+        String clientIp = clientIp(request);
         String key = clientIp + ":" + path;
 
-        Bucket bucket = buckets.computeIfAbsent(key, k -> createBucket());
+        Bucket bucket = buckets.get(key, k -> createBucket());
 
         if (bucket.tryConsume(1)) {
             filterChain.doFilter(request, response);
         } else {
             log.warn("Rate limit exceeded for IP: {} on path: {}", clientIp, path);
-            sendRateLimitExceededResponse(response, request.getRequestURI());
+            sendRateLimitExceededResponse(response, path);
         }
-    }
-
-    private boolean isRateLimitedPath(String path) {
-        return path.equals("/api/auth/login")
-                || path.equals("/api/auth/register")
-                || path.equals("/api/auth/forgot-password")
-                || path.equals("/api/auth/reset-password");
     }
 
     private Bucket createBucket() {
@@ -85,10 +108,20 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                 .build();
     }
 
-    private String getClientIP(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
+    /**
+     * The client's address for the bucket key.
+     *
+     * <p>⚠️ Never {@code X-Forwarded-For}: its leftmost value is whatever the client wrote, so a new
+     * value per request meant a fresh bucket per request and no limit at all. {@code getRemoteAddr()}
+     * is no better here — the {@code framework} forwarded-header strategy fills it from that same header.
+     * Cloudflare overwrites {@code CF-Connecting-IP} with the real address, and the origin firewall lets
+     * only Cloudflare in, so that header is the one the client cannot choose. Without it (local runs)
+     * the socket address is all there is.
+     */
+    static String clientIp(HttpServletRequest request) {
+        String cfConnectingIp = request.getHeader("CF-Connecting-IP");
+        if (cfConnectingIp != null && !cfConnectingIp.isBlank()) {
+            return cfConnectingIp.trim();
         }
         return request.getRemoteAddr();
     }

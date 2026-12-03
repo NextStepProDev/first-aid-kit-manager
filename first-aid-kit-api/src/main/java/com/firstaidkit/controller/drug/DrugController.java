@@ -78,7 +78,7 @@ public class DrugController {
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "All drugs deleted successfully"),
-            @ApiResponse(responseCode = "401", description = "Invalid password")
+            @ApiResponse(responseCode = "403", description = "Invalid password")
     })
     public ResponseEntity<Map<String, Long>> deleteAllDrugs(@Valid @RequestBody DeleteAllDrugsRequest request) {
         log.info("Request to delete all drugs");
