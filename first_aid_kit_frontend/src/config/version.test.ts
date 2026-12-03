@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import { APP_VERSION, APP_VERSION_LABEL } from './version'
-import versionFile from '../../VERSION?raw'
 
 describe('version config', () => {
   it('exposes a semver-looking app version', () => {
@@ -11,8 +10,9 @@ describe('version config', () => {
     expect(APP_VERSION_LABEL).toContain(APP_VERSION)
   })
 
-  // CI taguje obraz wersją z pliku VERSION, a stopka pokazuje wersję z package.json.
+  // CI taguje obraz wersją z głównego pliku VERSION (jedynego w repo), a stopka pokazuje wersję
+  // z package.json. Drugi VERSION w katalogu frontu utknął na 1.1.1, gdy główny szedł dalej.
   it('matches the VERSION file the image is tagged with', () => {
-    expect(APP_VERSION).toBe(versionFile.trim())
+    expect(APP_VERSION).toBe(import.meta.env.REPO_VERSION)
   })
 })
