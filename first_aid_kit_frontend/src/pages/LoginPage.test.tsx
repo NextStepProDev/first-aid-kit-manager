@@ -69,6 +69,22 @@ describe('LoginPage failure messages', () => {
     expect(toast.error).toHaveBeenCalledWith(message('auth:errors.networkError'))
   })
 
+  it('does not blame the password when the rate limiter refused the login', async () => {
+    login.mockRejectedValue(failure({ status: 429, data: { status: 429, message: 'Too many requests. Please try again later.' } }))
+
+    await submit()
+
+    expect(toast.error).toHaveBeenCalledWith(message('auth:errors.tooManyAttempts'))
+  })
+
+  it('does not blame the password when the server failed', async () => {
+    login.mockRejectedValue(failure({ status: 502, data: '<html>Bad Gateway</html>' }))
+
+    await submit()
+
+    expect(toast.error).toHaveBeenCalledWith(message('auth:errors.serverError'))
+  })
+
   it('still reports wrong credentials on a 401', async () => {
     login.mockRejectedValue(failure({ status: 401, data: { status: 401, message: 'Invalid email or password' } }))
 

@@ -76,6 +76,18 @@ export function LoginPage() {
         return;
       }
 
+      // The rate limiter (20 logins a minute per address) and a failing server both used to fall
+      // through to "wrong email or password", which sent people resetting a password that was fine.
+      if (status === 429) {
+        toast.error(t('auth:errors.tooManyAttempts'));
+        return;
+      }
+
+      if (status !== undefined && status >= 500) {
+        toast.error(t('auth:errors.serverError'));
+        return;
+      }
+
       toast.error(t('auth:errors.invalidCredentials'));
     }
   };

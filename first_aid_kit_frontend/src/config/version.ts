@@ -1,4 +1,4 @@
-// Z package.json, żeby stopka pokazywała wersję wydania; zgodność z plikiem VERSION pilnuje version.test.ts.
+// Z package.json, żeby stopka pokazywała wersję wydania; zgodność z głównym plikiem VERSION pilnuje version.test.ts.
 import { version } from '../../package.json';
 
 export const APP_VERSION = version;

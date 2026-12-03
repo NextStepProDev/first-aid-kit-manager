@@ -76,11 +76,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The repo's one VERSION file sits at the root; the job runs inside first_aid_kit_frontend.
       - name: Read VERSION file
         id: version
         run: |
-          if [ -f VERSION ]; then
-            VERSION=$(cat VERSION)
+          if [ -f ../VERSION ]; then
+            VERSION=$(cat ../VERSION)
           else
             VERSION="dev"
           fi
