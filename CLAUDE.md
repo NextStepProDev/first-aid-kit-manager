@@ -57,7 +57,7 @@ cd first_aid_kit_frontend && npm run dev
 
 ## Architecture Overview
 
-**Backend** (`first-aid-kit-api/`): Spring Boot REST API. Layered architecture: controller -> service -> repository. Multi-tenant (user data isolated via user_id). JWT auth (access + refresh tokens). PostgreSQL with Flyway migrations (V1.0-V13.0). Caffeine caching. Async email with Resilience4j retry.
+**Backend** (`first-aid-kit-api/`): Spring Boot REST API. Layered architecture: controller -> service -> repository. Multi-tenant (user data isolated via user_id). JWT auth (access + refresh tokens; refresh tokens are server-side state since V14_0: hashed, rotated with a 30 s grace window, reuse revokes every session, logout and password change/reset revoke them). PostgreSQL with Flyway migrations (V1.0-V14.0). Caffeine caching. Async email with Resilience4j retry.
 
 **Frontend** (`first_aid_kit_frontend/`): React SPA. React Query for server state. React Hook Form + Zod for forms. Axios with JWT interceptors and automatic token refresh. Tailwind CSS dark theme. Polish locale throughout.
 
@@ -106,5 +106,5 @@ cd first_aid_kit_frontend && npm run dev
 | Frontend | React 19, TypeScript 6, React Router 7, React Query 5, Vite 8 |
 | Styling | Tailwind CSS 4, dark theme, i18n (PL/EN) |
 | Forms | React Hook Form 7, Zod 4 |
-| Auth | JWT (access 1h + refresh 24h), Axios interceptors |
+| Auth | JWT (access 15 min + refresh 24h stored hashed, rotated, revocable), Axios interceptors |
 | Build | Gradle 9.9 (backend), Vite/npm on Node 26 (frontend), Docker multi-stage |

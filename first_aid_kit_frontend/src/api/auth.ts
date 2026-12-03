@@ -39,7 +39,17 @@ export const authApi = {
     return response.data;
   },
 
-  logout: (): void => {
+  logout: async (): Promise<void> => {
+    // End the session on the server first: refresh tokens are server-side state now, and a token
+    // left behind in a copied localStorage would otherwise keep working until it expires.
+    const refreshToken = tokenStorage.getRefreshToken();
+    if (refreshToken) {
+      try {
+        await apiClient.post('/auth/logout', { refreshToken });
+      } catch {
+        // Logging out must never fail on the device: the local tokens go regardless.
+      }
+    }
     tokenStorage.clearTokens();
     window.location.href = '/login';
   },
@@ -59,8 +69,12 @@ export const authApi = {
     return response.data;
   },
 
-  changePassword: async (data: ChangePasswordRequest): Promise<MessageResponse> => {
-    const response = await apiClient.post<MessageResponse>('/auth/change-password', data);
+  changePassword: async (data: ChangePasswordRequest): Promise<JwtResponse> => {
+    // The server ends every session of the account, this one included, and hands this device a
+    // fresh pair — keep it, or the next refresh logs the user out.
+    const response = await apiClient.post<JwtResponse>('/auth/change-password', data);
+    const { accessToken, refreshToken } = response.data;
+    tokenStorage.setTokens(accessToken, refreshToken);
     return response.data;
   },
 

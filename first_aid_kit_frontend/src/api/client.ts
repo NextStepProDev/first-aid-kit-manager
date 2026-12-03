@@ -116,8 +116,13 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        tokenStorage.clearTokens();
-        window.location.href = '/login';
+        // Only a refusal ends the session. A network error, a timeout or a 429 from the rate limiter
+        // says nothing about the token, and logging out on it threw valid sessions away.
+        const status = axios.isAxiosError(refreshError) ? refreshError.response?.status : undefined;
+        if (status === 401 || status === 403) {
+          tokenStorage.clearTokens();
+          window.location.href = '/login';
+        }
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

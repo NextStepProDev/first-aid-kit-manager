@@ -3,7 +3,6 @@ package com.firstaidkit.service;
 import com.firstaidkit.infrastructure.logging.LogMask;
 import com.firstaidkit.controller.dto.auth.*;
 import com.firstaidkit.domain.exception.AccountLockedException;
-import com.firstaidkit.domain.exception.InvalidPasswordException;
 import com.firstaidkit.infrastructure.database.entity.RoleEntity;
 import com.firstaidkit.infrastructure.database.entity.UserEntity;
 import com.firstaidkit.infrastructure.database.repository.DrugRepository;
@@ -47,6 +46,8 @@ public class AuthService {
     private final CurrentUserService currentUserService;
     private final EmailVerificationService emailVerificationService;
     private final LoginAttemptService loginAttemptService;
+    private final RefreshTokenService refreshTokenService;
+    private final CurrentPasswordGuard currentPasswordGuard;
 
     @Value("${app.admin.email}")
     private String adminEmail;
@@ -69,6 +70,7 @@ public class AuthService {
             CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
             String accessToken = jwtTokenProvider.generateAccessToken(authentication);
             String refreshToken = jwtTokenProvider.generateRefreshToken(authentication);
+            refreshTokenService.store(userDetails.getUserId(), refreshToken);
 
             loginAttemptService.resetFailedAttempts(userDetails.getUserId());
             updateLastLogin(userDetails.getUserId());
@@ -154,21 +156,38 @@ public class AuthService {
             throw new BadCredentialsException("Token is not a refresh token");
         }
 
-        String username = jwtTokenProvider.getUsernameFromToken(refreshToken);
-        CustomUserDetails userDetails = (CustomUserDetails) userDetailService.loadUserByUsername(username);
+        // The signature only proves we minted it; the table says whether it is still a live session.
+        UserEntity user = refreshTokenService.consume(refreshToken);
+        // A lockout must stop the sessions too, not only new logins.
+        if (user.isAccountLocked()) {
+            throw new BadCredentialsException("Account is locked");
+        }
 
-        String newAccessToken = jwtTokenProvider.generateAccessTokenFromUserDetails(userDetails);
-        String newRefreshToken = jwtTokenProvider.generateRefreshTokenFromUserDetails(userDetails);
+        log.info("Token refreshed with rotation for user {}", user.getUserId());
+        return issueTokens(user);
+    }
 
-        log.info("Token refreshed with rotation for user: {}", LogMask.email(username));
-
+    /**
+     * A fresh access + refresh pair for this user, with the refresh token recorded. Used by refresh and
+     * by password change, which revokes every session and hands the current device a new one.
+     */
+    public JwtResponse issueTokens(UserEntity user) {
+        CustomUserDetails userDetails = (CustomUserDetails) userDetailService.loadUserByUsername(user.getEmail());
+        String accessToken = jwtTokenProvider.generateAccessTokenFromUserDetails(userDetails);
+        String refreshToken = jwtTokenProvider.generateRefreshTokenFromUserDetails(userDetails);
+        refreshTokenService.store(userDetails.getUserId(), refreshToken);
         return JwtResponse.of(
-                newAccessToken,
-                newRefreshToken,
+                accessToken,
+                refreshToken,
                 userDetails.getUserId(),
                 userDetails.getUsername(),
                 userDetails.getEmail()
         );
+    }
+
+    /** Ends this device's session on the server. Idempotent: an unknown token changes nothing. */
+    public void logout(String refreshToken) {
+        refreshTokenService.revoke(refreshToken);
     }
 
     @Transactional
@@ -180,10 +199,7 @@ public class AuthService {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalStateException("User not found"));
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            log.warn("Invalid password provided for account deletion: {}", LogMask.email(userEmail));
-            throw new InvalidPasswordException("Invalid password");
-        }
+        currentPasswordGuard.check(user, request.getPassword());
 
         log.info("Deleting account for user: {}", LogMask.email(userEmail));
 
