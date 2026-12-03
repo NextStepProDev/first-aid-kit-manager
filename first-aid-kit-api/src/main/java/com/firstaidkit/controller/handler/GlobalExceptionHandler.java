@@ -205,8 +205,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidPasswordException.class)
     public ResponseEntity<ErrorMessage> handleInvalidPassword(InvalidPasswordException ex) {
         log.warn("Invalid password: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(new ErrorMessage(401, ex.getMessage()));
+        // 403, not 401: the caller IS signed in, only the password they re-typed is wrong. The frontend
+        // reads 401 as an expired access token, refreshes and re-sends the request — which counted one
+        // wrong password twice towards the lockout (CurrentPasswordGuard) and locked after three tries.
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ErrorMessage(403, ex.getMessage()));
     }
 
     @ExceptionHandler(InvalidTokenException.class)

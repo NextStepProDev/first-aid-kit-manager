@@ -6,6 +6,7 @@ import com.firstaidkit.config.TestSecurityConfig;
 import com.firstaidkit.controller.drug.DrugController;
 import com.firstaidkit.controller.handler.GlobalExceptionHandler;
 import com.firstaidkit.domain.exception.DrugNotFoundException;
+import com.firstaidkit.domain.exception.InvalidPasswordException;
 import com.firstaidkit.domain.exception.InvalidSortFieldException;
 import com.firstaidkit.infrastructure.cache.UserAwareCacheKeyGenerator;
 import com.firstaidkit.infrastructure.csv.CsvExportService;
@@ -187,6 +188,24 @@ public class GlobalExceptionIntegrationTest {
             mockMvc.perform(get("/api/drugs/999999"))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.message").value("Drug with ID 999999 not found"));
+        }
+    }
+
+    @Nested
+    @DisplayName("Wrong re-typed password")
+    class InvalidPasswordTest {
+
+        @Test
+        void shouldReturn403NotUnauthorizedWhenRetypedPasswordIsWrong() throws Exception {
+            // 401 would make the frontend refresh and re-send, counting one wrong password twice.
+            given(drugService.deleteAllDrugs("wrong")).willThrow(new InvalidPasswordException("Invalid password"));
+
+            mockMvc.perform(post("/api/drugs/delete-all")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"password\":\"wrong\"}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403))
+                    .andExpect(jsonPath("$.message").value("Invalid password"));
         }
     }
 

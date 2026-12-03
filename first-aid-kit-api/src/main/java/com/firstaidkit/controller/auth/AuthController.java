@@ -105,7 +105,7 @@ public class AuthController {
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Account deleted successfully"),
-            @ApiResponse(responseCode = "401", description = "Invalid password")
+            @ApiResponse(responseCode = "403", description = "Invalid password")
     })
     public ResponseEntity<Void> deleteAccount(@Valid @RequestBody DeleteAccountRequest request) {
         authService.deleteAccount(request);
@@ -143,7 +143,7 @@ public class AuthController {
             @ApiResponse(responseCode = "200", description = "Password changed; every other session ended, a new token pair for this device",
                     content = @Content(schema = @Schema(implementation = JwtResponse.class))),
             @ApiResponse(responseCode = "400", description = "Passwords don't match or new password same as old"),
-            @ApiResponse(responseCode = "401", description = "Current password is incorrect")
+            @ApiResponse(responseCode = "403", description = "Current password is incorrect")
     })
     public ResponseEntity<JwtResponse> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
         // Every session of the user is revoked, this device's too; it gets a fresh pair instead of
