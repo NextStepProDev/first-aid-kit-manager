@@ -26,8 +26,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # Loopback only. nginx in the frontend container reaches the API over the compose network
+    # (api:8081) and needs no published port; this one is for curl on the box itself. Without
+    # 127.0.0.1 Docker publishes it on every interface and its own iptables rules bypass the host
+    # firewall, so the cloud firewall would be the only thing keeping the API, unprotected by
+    # Cloudflare and nginx, off the internet.
     ports:
-      - "8080:8081"
+      - "127.0.0.1:8080:8081"
     environment:
       SPRING_PROFILES_ACTIVE: docker
       SERVER_PORT: 8081
