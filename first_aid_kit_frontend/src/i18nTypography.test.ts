@@ -19,7 +19,8 @@ test('no Polish translation leaves a one-letter word before an ordinary space', 
     for (const key of keys(i18n.getResourceBundle('pl', ns))) {
       const text = i18n.t(key, { ns, defaultValue: '' })
       checked++
-      if (/(?<![\p{L}\p{N}])[aiouwz] /iu.test(text)) orphans.push(`${ns}:${key}`)
+      // The same word start as fixOrphans(): "iPhone’a (HEIC)" is one word, not an orphan.
+      if (/(?<=^|[\s(„"'«[–—-])[aiouwz] /i.test(text)) orphans.push(`${ns}:${key}`)
     }
   }
   assert.isAbove(checked, 100)
