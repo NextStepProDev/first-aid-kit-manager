@@ -13,6 +13,10 @@
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
+    "jsxImportSource": "@typography/jsx",
+    "paths": {
+      "@typography/jsx/*": ["./src/jsx/*"]
+    },
     "strict": true,
     "esModuleInterop": true,
     "noFallthroughCasesInSwitch": true,
