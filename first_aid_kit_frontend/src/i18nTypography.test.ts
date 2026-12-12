@@ -1,0 +1,27 @@
+import { assert, test } from 'vitest'
+
+import i18n from './i18n'
+
+// Every Polish translation, `<Trans>` texts included, comes out of i18next with
+// no one-letter word followed by an ordinary space (the post-processor in
+// i18n.ts). Walks the resources, so a new key is covered without a new test.
+function keys(value: unknown, prefix = ''): string[] {
+  if (typeof value === 'string') return [prefix]
+  if (value === null || typeof value !== 'object') return []
+  return Object.entries(value).flatMap(([k, v]) => keys(v, prefix ? `${prefix}.${k}` : k))
+}
+
+test('no Polish translation leaves a one-letter word before an ordinary space', async () => {
+  await i18n.changeLanguage('pl')
+  const orphans: string[] = []
+  let checked = 0
+  for (const ns of i18n.options.ns as string[]) {
+    for (const key of keys(i18n.getResourceBundle('pl', ns))) {
+      const text = i18n.t(key, { ns, defaultValue: '' })
+      checked++
+      if (/(?<![\p{L}\p{N}])[aiouwz] /iu.test(text)) orphans.push(`${ns}:${key}`)
+    }
+  }
+  assert.isAbove(checked, 100)
+  assert.deepEqual(orphans, [])
+})

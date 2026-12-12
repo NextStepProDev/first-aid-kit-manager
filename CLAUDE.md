@@ -61,6 +61,8 @@ cd first_aid_kit_frontend && npm run dev
 
 **Frontend** (`first_aid_kit_frontend/`): React SPA. React Query for server state. React Hook Form + Zod for forms. Axios with JWT interceptors and automatic token refresh. Tailwind CSS dark theme. Polish locale throughout.
 
+**Polska typografia — automatycznie, nie ręcznie** (od 12.12.2026). Żadne jednoliterowe słowo (a, i, o, u, w, z) nie zostaje na końcu linii: własny JSX runtime (`src/jsx/`, `jsxImportSource: '@typography/jsx'` w `vite.config.ts` — alias na ten katalog — i w `tsconfig.app.json`) przepuszcza każdy tekst-dziecko elementów i komponentów przez `fixOrphans()` (`src/utils/typography.ts`, twarda spacja jako escape `\u00A0`, nigdy dosłowny znak). Tłumaczenia dodatkowo przechodzą przez postprocessor i18next (`src/i18n.ts`) — to on obejmuje `<Trans>`, który składa elementy poza runtime'em. `src/i18nTypography.test.ts` przechodzi po wszystkich polskich kluczach. Bez justowania tekstu.
+
 **Communication**: Frontend -> Backend via REST API. Base URL configured via `VITE_API_URL` env var (default: `http://localhost:8082`). All API calls go through `/api/*`. JWT Bearer token in Authorization header.
 
 ## Key Features

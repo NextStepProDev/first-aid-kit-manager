@@ -2,6 +2,8 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 
+import { fixOrphans } from './utils/typography';
+
 import commonPl from './locales/pl/common.json';
 import authPl from './locales/pl/auth.json';
 import drugsPl from './locales/pl/drugs.json';
@@ -22,8 +24,17 @@ import aboutEn from './locales/en/about.json';
 import contactEn from './locales/en/contact.json';
 import errorsEn from './locales/en/errors.json';
 
+// Polish typography for every translation, `<Trans>` included — it builds its
+// elements itself, out of the JSX runtime's reach (see src/utils/typography.ts).
+const typography = {
+  type: 'postProcessor' as const,
+  name: 'typography',
+  process: (value: string) => fixOrphans(value),
+};
+
 i18n
   .use(LanguageDetector)
+  .use(typography)
   .use(initReactI18next)
   .init({
     resources: {
@@ -50,6 +61,7 @@ i18n
         errors: errorsEn,
       },
     },
+    postProcess: ['typography'],
     fallbackLng: 'en',
     defaultNS: 'common',
     ns: ['common', 'auth', 'drugs', 'dashboard', 'profile', 'admin', 'about', 'contact', 'errors'],
