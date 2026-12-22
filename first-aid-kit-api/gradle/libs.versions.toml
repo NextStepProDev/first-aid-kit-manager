@@ -12,7 +12,7 @@
 #   transitive libraries included. Before it existed the graph listed 339 npm packages, 10 actions
 #   and zero maven ones, so no advisory against Spring Boot, Tomcat or jjwt could reach anybody.
 [versions]
-spring-boot = "4.2.0"
+spring-boot = "4.2.1"
 dependency-management = "1.1.7"
 testcontainers = "2.0.5"
 mapstruct = "1.6.3"
