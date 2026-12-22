@@ -100,6 +100,20 @@ class PasswordResetServiceTest {
             verify(emailService).sendEmail(eq(TEST_EMAIL), anyString(), anyString());
         }
 
+        /** Without a pause anyone could fill a stranger's inbox, twenty e-mails a minute. */
+        @Test
+        void shouldSendNothingWhenALinkWentOutAMomentAgo() {
+            when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(buildUserEntity());
+            when(tokenRepository.existsByUser_UserIdAndUsedAtIsNullAndCreatedAtAfter(eq(TEST_USER_ID), any()))
+                    .thenReturn(true);
+
+            ForgotPasswordRequest request = ForgotPasswordRequest.builder().email(TEST_EMAIL).build();
+            passwordResetService.initiatePasswordReset(request, "http://localhost:8080");
+
+            verify(tokenRepository, never()).deleteAllByUserId(any());
+            verify(emailService, never()).sendEmail(anyString(), anyString(), anyString());
+        }
+
         @Test
         void shouldSilentlyReturnWhenEmailNotFound() {
             when(userRepository.findByEmail("unknown@example.com")).thenReturn(null);

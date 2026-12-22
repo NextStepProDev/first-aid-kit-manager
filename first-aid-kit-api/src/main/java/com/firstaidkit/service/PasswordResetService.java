@@ -58,6 +58,14 @@ public class PasswordResetService {
             return;
         }
 
+        // One link a minute: without the pause anyone could fill a stranger's inbox. Silent, like the
+        // unknown address above, so the answer says nothing about the account.
+        if (tokenRepository.existsByUser_UserIdAndUsedAtIsNullAndCreatedAtAfter(
+                user.getUserId(), OffsetDateTime.now().minusMinutes(1))) {
+            log.info("Password reset link already sent a moment ago for: {}", LogMask.email(email));
+            return;
+        }
+
         // Delete any existing tokens for this user
         tokenRepository.deleteAllByUserId(user.getUserId());
 

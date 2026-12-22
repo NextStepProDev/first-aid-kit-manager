@@ -85,6 +85,13 @@ public class EmailVerificationService {
             return;
         }
 
+        // One link a minute, silently — the same rule as the password reset.
+        if (tokenRepository.existsByUser_UserIdAndCreatedAtAfter(
+                user.getUserId(), OffsetDateTime.now().minusMinutes(1))) {
+            log.info("Verification link already sent a moment ago for: {}", LogMask.email(email));
+            return;
+        }
+
         createVerificationToken(user);
     }
 

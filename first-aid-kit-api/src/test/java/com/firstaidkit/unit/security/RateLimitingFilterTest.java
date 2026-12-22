@@ -34,6 +34,17 @@ class RateLimitingFilterTest {
         assertThat(login("203.0.113.7", "10.0.0.99").getStatus()).isEqualTo(429);
     }
 
+    /** One IPv6 household owns a whole /64: a new address from it is the same visitor. */
+    @Test
+    void shouldCountAnIpv6HouseholdAsOneClient() throws Exception {
+        for (int i = 1; i <= 3; i++) {
+            login("2a02:1234:abcd:1::" + i, null);
+        }
+
+        assertThat(login("2a02:1234:abcd:1::99", null).getStatus()).isEqualTo(429);
+        assertThat(login("2a02:1234:abcd:2::1", null).getStatus()).isEqualTo(200);
+    }
+
     @Test
     void shouldKeepSeparateBucketsForSeparateClients() throws Exception {
         for (int i = 0; i < 3; i++) {

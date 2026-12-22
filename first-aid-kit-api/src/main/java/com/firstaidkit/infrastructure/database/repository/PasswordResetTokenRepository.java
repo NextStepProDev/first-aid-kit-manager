@@ -23,4 +23,7 @@ public interface PasswordResetTokenRepository extends JpaRepository<PasswordRese
     @Modifying
     @Query("DELETE FROM PasswordResetTokenEntity t WHERE t.expiresAt < :now")
     int deleteExpiredTokens(@Param("now") OffsetDateTime now);
+
+    /** A link sent since {@code since} — asking again right away sends no second e-mail. */
+    boolean existsByUser_UserIdAndUsedAtIsNullAndCreatedAtAfter(Integer userId, OffsetDateTime since);
 }
