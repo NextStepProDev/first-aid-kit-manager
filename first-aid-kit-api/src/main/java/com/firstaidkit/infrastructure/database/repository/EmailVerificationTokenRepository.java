@@ -23,4 +23,7 @@ public interface EmailVerificationTokenRepository extends JpaRepository<EmailVer
     @Modifying
     @Query("DELETE FROM EmailVerificationTokenEntity t WHERE t.expiresAt < :now")
     int deleteExpiredTokens(@Param("now") OffsetDateTime now);
+
+    /** A link sent since {@code since} — asking again right away sends no second e-mail. */
+    boolean existsByUser_UserIdAndCreatedAtAfter(Integer userId, OffsetDateTime since);
 }

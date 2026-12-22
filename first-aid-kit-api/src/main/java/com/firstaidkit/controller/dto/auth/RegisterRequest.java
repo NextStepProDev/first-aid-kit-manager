@@ -31,6 +31,8 @@ public class RegisterRequest {
 
     @NotBlank(message = "Name is required")
     @Size(min = 2, max = 100, message = "Name must be between 2 and 100 characters")
+    // It goes into the activation e-mail, sent to whatever address was typed: no links in it.
+    @Pattern(regexp = "^(?!.*(?:\\.\\p{L}{2}|[@/:])).*$", message = "Name must not contain a web or e-mail address")
     private String name;
 
     @Pattern(regexp = "^(pl|en)$", message = "Language must be 'pl' or 'en'")

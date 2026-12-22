@@ -86,7 +86,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         }
 
         String clientIp = clientIp(request);
-        String key = clientIp + ":" + path;
+        String key = ClientNetwork.key(clientIp) + ":" + path;
 
         Bucket bucket = buckets.get(key, k -> createBucket());
 
