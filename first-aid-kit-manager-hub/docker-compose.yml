@@ -49,6 +49,7 @@ services:
   frontend:
     image: ghcr.io/nextstepprodev/first-aid-kit-web:${VERSION:-main}
     container_name: first-aid-kit-frontend
+    restart: unless-stopped
     platform: linux/amd64
     depends_on:
       - api
