@@ -11,6 +11,9 @@ on:
     branches: [ "main" ]
     paths:
       - first_aid_kit_frontend/**
+      # version.test.ts porownuje VERSION z package.json. W push niepotrzebne: poprawne podbicie
+      # i tak zmienia package.json.
+      - VERSION
       - .github/workflows/ci-frontend.yml
   # Reczne odpalenie, np. gdy push nie przeszedl przez filtr paths (force push).
   workflow_dispatch:
