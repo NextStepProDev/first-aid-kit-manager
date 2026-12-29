@@ -25,7 +25,7 @@ Workflowy w `/.github/workflows/`:
 - `ci-backend.yml`: testy + JaCoCo, potem obraz `ghcr.io/nextstepprodev/first-aid-kit-api`;
   odpala się tylko na zmiany w `first-aid-kit-api/**`
 - `ci-frontend.yml`: lint, `tsc -b`, testy, potem obraz `ghcr.io/nextstepprodev/first-aid-kit-web`
-  (tylko z `main`); tylko na zmiany w `first_aid_kit_frontend/**`
+  (tylko z `main`); na zmiany w `first_aid_kit_frontend/**`, a w PR-ach także na zmianę `VERSION`
 - `deploy.yml`: ręczny deploy na VM (workflow_dispatch)
 - `dependency-submission.yml`: wysyła do GitHuba rozwiązane zależności backendu. ⚠️ To jedyne
   źródło alertów bezpieczeństwa dla Gradle — graf zależności GitHuba nie czyta `build.gradle` ani
